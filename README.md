@@ -28,9 +28,19 @@ Amounts are whole units of the smallest coin (cents, pence), so there is no floa
 
 > **Status:** the proofs are written but have not yet passed the Rattle compiler. Building Rattle from source takes hours, and this README will say so plainly once `bazel build //split` succeeds.
 
-![The demo: $100.00 split between 3 people, with one paying a cent more, beside naive rounding that loses a cent](demo/screenshot.png)
+![The demo: $100.00 split between 3 people in a ledger, with Person 1 paying one cent more in red ink](demo/screenshot.png)
 
-**Try it in the browser:** the `demo/` page runs the same steps in JavaScript and compares them with naive rounding.
+**Try it in the browser:** the page in `web/` runs the same steps in TypeScript and compares them with naive rounding. Its tests check the contract on thousands of inputs.
+
+```bash
+cd web
+npm install
+npm run dev      # http://localhost:5173
+npm test
+npm run build    # one self-contained dist/index.html
+```
+
+The page uses React, Tailwind CSS, [shadcn/ui](https://ui.shadcn.com), [lucide](https://lucide.dev) icons, [motion](https://motion.dev) and [GSAP](https://gsap.com). `DESIGN.md` records the type, colour and layout rules, and `.claude/skills/` holds the open-source design skills they come from.
 
 ## Layout
 
@@ -40,7 +50,8 @@ Amounts are whole units of the smallest coin (cents, pence), so there is no floa
 | `split/specs/Lib.antt` | `sum`, the word the contract uses, in AnTT |
 | `split/proofs/` | The loop invariant and the lemma that the proofs use |
 | `cli/src/main.rs` | `pennyproof TOTAL PEOPLE`, a command-line tool that calls `split` |
-| `demo/index.html` | The interactive web demo |
+| `web/` | The demo page (Vite, React, shadcn/ui) |
+| `DESIGN.md` | Design rules for the demo page |
 
 ## Building
 
