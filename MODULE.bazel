@@ -1,0 +1,10 @@
+"""PennyProof: a bill splitter whose shares are proved to add up, to the last cent."""
+
+module(name = "pennyproof")
+
+bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    # Change this to where you cloned github.com/anthropics/rattle (its `rattle/` folder).
+    path = "../rattle/rattle",
+)

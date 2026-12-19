@@ -1,0 +1,34 @@
+#![targets("x86_64-linux")]
+
+//! Splits an amount of money, counted in its smallest unit (cents, pence),
+//! between `people` people. The contract is the whole promise:
+//!
+//! - everyone gets a share: there are exactly `people` of them,
+//! - the shares add up to `total`, so not one cent is lost or made up,
+//! - the split is fair: each share is `total / people` or one cent more.
+
+ghost { from native.List use get_elem? };
+
+#[total]
+pub fn split(total: u64, people: u64) -> Vec<u64>
+    requires { 0 < people }
+    ensures count { length result ≡ people }
+    ensures adds_up { specs.sum result ≡ total }
+    ensures fair {
+        (i v : ℕ) → get_elem? result i ≡ Some v → (v ≡ total / people) ⊎ (v ≡ total / people + 1)
+    }
+{
+    let base = total / people;
+    let extra = total % people;
+    let mut shares = Vec::new();
+    let mut i = 0;
+    while i < people {
+        if i < extra {
+            shares.push(base + 1);
+        } else {
+            shares.push(base);
+        }
+        i += 1;
+    }
+    shares
+}

@@ -1,0 +1,2 @@
+# Your own options, such as a registry mirror.
+try-import %workspace%/user.bazelrc

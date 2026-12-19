@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PennyProof bill splitter</title>
+<meta name="claude:search" content="An interactive bill splitter that divides a total between people so the shares add up exactly, to the last cent or penny. Type an amount and a number of people to see each share, which people pay one cent more, in dollars, pounds or euros, and how naive rounding loses or invents money. Shows the Rattle function and contract that the splitter follows.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f4ece8);--soft:light-dark(#6b5f5a,#b7a9a3);--card:light-dark(#fff6f3,#261c18);--line:light-dark(#f0c9bf,#3a2b25);--teal:light-dark(#0d7680,#3fb6c0);--claret:light-dark(#990f3d,#ff7a9c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 12px;max-width:18ch}
+h2{font-weight:800;font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 12px}
+p{max-width:68ch;margin:0 0 12px}
+.lead{font-size:17px;color:var(--soft)}
+.app{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:24px;margin-top:24px}
+@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}}
+form,.out{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+label{display:block;font-weight:600;margin:0 0 6px}
+input,select{width:100%;font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);margin-bottom:16px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.presets{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--teal);background:transparent;color:var(--teal);cursor:pointer}
+button:hover{background:var(--teal);color:var(--bg)}
+.checks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+@media(max-width:520px){.checks{grid-template-columns:minmax(0,1fr)}}
+.check{border-radius:8px;padding:12px;background:var(--bg)}
+.check b{display:block;font-size:22px;color:var(--teal)}
+.check.bad b{color:var(--claret)}
+.check span{font-size:14px;color:var(--soft)}
+.rows{display:grid;gap:6px;max-height:420px;overflow-y:auto}
+.row{display:grid;grid-template-columns:7em minmax(0,1fr) 7.5em;gap:10px;align-items:center;font-size:15px}
+.bar{height:14px;border-radius:7px;background:var(--teal)}
+.row.plus .bar{background:var(--claret)}
+.row .amt{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.row.plus .amt{color:var(--claret)}
+.more{font-size:14px;color:var(--soft);margin-top:8px}
+.vs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+@media(max-width:760px){.vs{grid-template-columns:minmax(0,1fr)}}
+.big{font-size:clamp(28px,4vw,40px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.big.bad{color:var(--claret)}.big.good{color:var(--teal)}
+.code{position:relative}
+pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;font-size:14px;line-height:1.5}
+.code button{position:absolute;top:10px;right:10px;background:var(--card)}
+.note{font-size:14px;color:var(--soft)}
+a{color:var(--teal)}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <h1>Split any bill without losing a cent</h1>
+  <p class="lead">PennyProof divides an amount between people so the shares always add up to the total. When it can't divide evenly, the first few people pay one cent (or penny) more.</p>
+  <div class="app">
+    <form id="f">
+      <label for="cur">Currency</label>
+      <select id="cur"><option value="$">US dollar ($)</option><option value="£">Pound sterling (£)</option><option value="€">Euro (€)</option><option value="C$">Canadian dollar (C$)</option><option value="A$">Australian dollar (A$)</option></select>
+      <label for="total">Total amount</label>
+      <input id="total" inputmode="decimal" value="100.00" autocomplete="off">
+      <label for="people">Number of people</label>
+      <input id="people" type="number" min="1" max="100000" value="3">
+      <label>Try an example</label>
+      <div class="presets" id="presets"></div>
+      <p class="note" style="margin-top:12px">Amounts are counted in cents or pence, so 100.00 is 10,000 cents.</p>
+    </form>
+    <div class="out">
+      <div class="checks" id="checks"></div>
+      <div class="rows" id="rows"></div>
+      <div class="more" id="more"></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" style="background:var(--card)"><div class="wrap">
+  <h2>Naive rounding makes money appear or vanish</h2>
+  <p>Many apps divide the total and round each share to two decimals. Multiply back and the total is often off by a cent or two. With PennyProof's split, it never is.</p>
+  <div class="vs">
+    <div><p class="note">Naive: everyone pays the rounded share</p><div class="big" id="naive"></div><p id="naiveNote"></p></div>
+    <div><p class="note">PennyProof: shares from the split</p><div class="big good" id="exact"></div><p id="exactNote"></p></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>The promise is written as a contract</h2>
+  <p>The splitter is a function in Rattle, Anthropic's research language for code that carries machine-checked proofs. Its contract states three facts: exactly one share per person, shares that add up to the total, and every share within one cent of the others. The Rattle compiler accepts the function only if its proofs check. This page runs the same steps in JavaScript so you can try it in the browser.</p>
+  <div class="code"><button type="button" id="copy">Copy</button><pre><code id="src">#[total]
+pub fn split(total: u64, people: u64) -> Vec&lt;u64&gt;
+    requires { 0 &lt; people }
+    ensures count { length result ≡ people }
+    ensures adds_up { specs.sum result ≡ total }
+    ensures fair {
+        (i v : ℕ) → get_elem? result i ≡ Some v → (v ≡ total / people) ⊎ (v ≡ total / people + 1)
+    }
+{
+    let base = total / people;
+    let extra = total % people;
+    let mut shares = Vec::new();
+    let mut i = 0;
+    while i &lt; people {
+        if i &lt; extra {
+            shares.push(base + 1);
+        } else {
+            shares.push(base);
+        }
+        i += 1;
+    }
+    shares
+}</code></pre></div>
+  <p class="note">Rattle is a research preview from Anthropic and is not security audited. Source: <a href="https://github.com/anthropics/rattle">github.com/anthropics/rattle</a>.</p>
+</div></section>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const presets = [["Dinner for 3", "100.00", 3], ["Rent for 7", "4500.00", 7], ["Tip for 6", "25.00", 6], ["1 cent, 4 people", "0.01", 4]];
+  $("presets").innerHTML = presets.map((p, i) => `<button type="button" data-i="${i}">${p[0]}</button>`).join("");
+
+  // Money as whole cents, held in BigInt so nothing rounds.
+  const toCents = s => {
+    const m = String(s).trim().replace(/,/g, "").match(/^(\d{1,15})(?:\.(\d{0,2}))?$/);
+    return m ? BigInt(m[1]) * 100n + BigInt((m[2] || "").padEnd(2, "0")) : null;
+  };
+  const show = p => {
+    const neg = p < 0n, a = neg ? -p : p;
+    return (neg ? "-" : "") + $("cur").value + (a / 100n).toLocaleString("en") + "." + String(a % 100n).padStart(2, "0");
+  };
+
+  // The same steps as the Rattle function.
+  const split = (total, people) => {
+    const base = total / people, extra = total % people, shares = [];
+    for (let i = 0n; i < people; i++) shares.push(i < extra ? base + 1n : base);
+    return shares;
+  };
+
+  const SHOWN = 60;
+  function draw() {
+    const total = toCents($("total").value);
+    const n = Number($("people").value);
+    if (total === null || !Number.isInteger(n) || n < 1 || n > 100000) {
+      $("checks").innerHTML = "";
+      $("rows").innerHTML = '<p class="note">Enter an amount with at most two decimals, and between 1 and 100,000 people.</p>';
+      $("more").textContent = "";
+      return;
+    }
+    const people = BigInt(n), shares = split(total, people);
+    const sum = shares.reduce((a, b) => a + b, 0n);
+    const base = total / people, plus = Number(total % people);
+    const fair = shares.every(s => s === base || s === base + 1n);
+    const top = Number(base + (plus ? 1n : 0n)) || 1;
+    const checks = [
+      [shares.length === n, `${n} shares`, "one for each person"],
+      [sum === total, show(sum), "shares add up to the total"],
+      [fair, plus ? `${plus} pay +0.01` : "all equal", "no share differs by more than 0.01"],
+    ];
+    $("checks").innerHTML = checks.map(([ok, v, t]) => `<div class="check${ok ? "" : " bad"}"><b>${v}</b><span>${t}</span></div>`).join("");
+    $("rows").innerHTML = shares.slice(0, SHOWN).map((s, i) =>
+      `<div class="row${s > base ? " plus" : ""}"><span>Person ${i + 1}</span><div class="bar" style="width:${Math.max(2, Number(s) / top * 100)}%"></div><span class="amt">${show(s)}</span></div>`).join("");
+    $("more").textContent = n > SHOWN ? `Showing ${SHOWN} of ${n.toLocaleString("en")} people.` : "";
+
+    // Naive: round total / n to the nearest cent, half up, and multiply back.
+    const each = (total * 2n + people) / (2n * people);
+    const naive = each * people, off = naive - total;
+    $("naive").textContent = show(naive);
+    $("naive").className = "big" + (off ? " bad" : "");
+    $("naiveNote").textContent = off === 0n ? `${n} × ${show(each)}. This time it happens to match.`
+      : `${n} × ${show(each)}, so ${show(off < 0n ? -off : off)} is ${off < 0n ? "lost" : "made up"}.`;
+    $("exact").textContent = show(sum);
+    $("exactNote").textContent = plus ? `${plus} × ${show(base + 1n)} and ${n - plus} × ${show(base)}: exactly ${show(total)}.` : `${n} × ${show(base)}: exactly ${show(total)}.`;
+  }
+
+  $("f").addEventListener("submit", e => e.preventDefault());
+  $("f").addEventListener("input", draw);
+  $("f").addEventListener("change", draw);
+  $("presets").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    const p = presets[b.dataset.i]; $("total").value = p[1]; $("people").value = p[2]; draw();
+  });
+  $("copy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText($("src").textContent); $("copy").textContent = "Copied"; }
+    catch { $("copy").textContent = "Select and copy"; }
+    setTimeout(() => $("copy").textContent = "Copy", 1500);
+  });
+  draw();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
